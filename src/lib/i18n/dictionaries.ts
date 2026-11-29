@@ -200,19 +200,23 @@ export const dictionaries = {
       uploadFailed: "Could not upload receipt. Please try again.",
       summaryTitle: "Order Summary",
       totalDue: "Total Amount Due",
+      codTotalDue: "Cash Due on Delivery",
       placeOrder: "Hold to order",
       holdDone: "Order Confirmed",
       submittingOrder: "Verifying & Submitting...",
       successTitle: "Order Received — Pending Verification",
       successDesc:
         "Your receipt has been logged and our team was notified instantly. Track your order status anytime.",
+      codSuccessTitle: "Order Confirmed — Pay on Delivery",
+      codSuccessDesc:
+        "Your order has been placed — you will pay cash on delivery. Track your order status anytime.",
       viewOrders: "View My Orders",
       backToShop: "Back to Store",
       emptyCart: "Your bag is empty. Add a hoodie before checking out.",
     },
     orders: {
       title: "My Orders",
-      subtitle: "Track verification, confirmation, and shipping updates.",
+      subtitle: "Track your orders, confirmation, and shipping updates.",
       empty: "You haven't placed any orders yet.",
       status: {
         pending_verification: "Pending Verification",
@@ -229,6 +233,12 @@ export const dictionaries = {
       remainingCod: "Remaining COD",
       replayReceipt: "Replay Receipt",
       shippingFree: "Standard Egypt",
+      shippingLabel: "Shipping",
+      shippingPending: "Shipping: To be confirmed",
+      orderTotal: "Total",
+      remainingCodPendingShipping: "Shipping fee (TBD)",
+      remainingCodPlusShipping: "+ Shipping",
+      codPendingBadge: "Order placed — Pay cash on delivery",
       cashOnDelivery: "Cash on Delivery",
     },
     about: {
@@ -271,6 +281,11 @@ export const dictionaries = {
       addColor: "Add Color Skin",
       saveSections: "Save Sections & Store Copy",
       sectionsSaved: "Store sections & headings saved.",
+      shippingFeeLabel: "Shipping Fee",
+      saveShippingFee: "Save",
+      savingShippingFee: "Saving...",
+      invalidShippingFee: "Enter a valid shipping fee (0 or greater).",
+      printReceipt: "Print Receipt",
     },
   },
   ar: {
@@ -294,7 +309,7 @@ export const dictionaries = {
       title: "سياسة الاسترجاع والتبديل والشحن",
       body: "الاسترجاع متاح بشرط أن يكون المنتج بحالته الأصلية تماماً بدون أي تغيير أو لبس أو غسيل، واستبدال المقاس متاح خلال 3 أيام من تاريخ الاستلام.",
       shippingNote:
-        "تمن الشحن غير محسوب ضمن سعر المنتج الأساسي، ويختلف من محافظة للتانية، وسيقوم أحد أفراد فريقنا بالتواصل معك لتأكيد الطلب وتفاصيل التوصيل.",
+        "ثمن الشحن غير محسوب ضمن سعر المنتج الأساسي، ويختلف من محافظة للتانية، وسيقوم أحد أفراد فريقنا بالتواصل معك لتأكيد الطلب وتفاصيل التوصيل.",
       close: "إغلاق",
     },
     hero: {
@@ -474,19 +489,23 @@ export const dictionaries = {
       uploadFailed: "تعذر رفع صورة الإيصال. حاول مرة أخرى.",
       summaryTitle: "ملخص الطلب",
       totalDue: "المبلغ المطلوب تحويله",
+      codTotalDue: "المطلوب عند الاستلام",
       placeOrder: "Hold to order",
       holdDone: "تم تأكيد الطلب",
       submittingOrder: "جاري المراجعة والإرسال...",
       successTitle: "تم استلام طلبك — قيد المراجعة",
       successDesc:
         "تم تسجيل إيصال التحويل وإبلاغ فريقنا فوراً. يمكنك متابعة حالة الطلب في أي وقت.",
+      codSuccessTitle: "تم تسجيل طلبك، هتدفع عند الاستلام",
+      codSuccessDesc:
+        "تم تسجيل طلبك، هتدفع عند الاستلام. يمكنك متابعة حالة الطلب في أي وقت.",
       viewOrders: "عرض طلباتي",
       backToShop: "العودة للمتجر",
       emptyCart: "حقيبتك فارغة. أضف قطعة قبل إتمام الطلب.",
     },
     orders: {
       title: "طلباتي",
-      subtitle: "تابع حالة مراجعة الإيصال والتأكيد والشحن.",
+      subtitle: "تابع حالة طلباتك والتأكيد والشحن.",
       empty: "لم تقم بأي طلبات بعد.",
       status: {
         pending_verification: "قيد مراجعة الإيصال",
@@ -503,6 +522,12 @@ export const dictionaries = {
       remainingCod: "المتبقي عند الاستلام",
       replayReceipt: "إعادة طباعة الإيصال",
       shippingFree: "شحن مصر",
+      shippingLabel: "الشحن",
+      shippingPending: "الشحن: سيتم تحديده بعد التأكيد",
+      orderTotal: "الإجمالي",
+      remainingCodPendingShipping: "ثمن الشحن (يُحدَّد بعد التأكيد)",
+      remainingCodPlusShipping: "+ ثمن الشحن",
+      codPendingBadge: "تم تسجيل طلبك، هتدفع عند الاستلام",
       cashOnDelivery: "الدفع عند الاستلام",
     },
     about: {
@@ -545,6 +570,11 @@ export const dictionaries = {
       addColor: "إضافة لون / سكن",
       saveSections: "حفظ السكشنز والعناوين",
       sectionsSaved: "تم حفظ السكشنز وعناوين المتجر بنجاح.",
+      shippingFeeLabel: "سعر الشحن",
+      saveShippingFee: "Save",
+      savingShippingFee: "جاري الحفظ...",
+      invalidShippingFee: "أدخل سعر شحن صحيح (0 أو أكثر).",
+      printReceipt: "طباعة الوصل",
     },
   },
 } as const;

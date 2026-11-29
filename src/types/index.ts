@@ -135,6 +135,7 @@ export interface Order {
   transaction_ref: string | null;
   receipt_path: string | null;
   receipt_signed_url?: string | null;
+  shipping_fee?: number | null;
   total_amount: number;
   status: OrderStatus;
   notes: string | null;

@@ -6,6 +6,10 @@ import type { Order } from "@/types";
 import { useI18n } from "@/lib/i18n/context";
 import { getGovernorateLabel } from "@/lib/egypt-governorates";
 import {
+  getCustomerOrderStatusLabel,
+  getOrderFinancials,
+} from "@/lib/orders/pricing";
+import {
   ReceiptPrinter,
   type ReceiptPrinterStage,
 } from "@/components/orders/ReceiptPrinter";
@@ -21,17 +25,17 @@ function BarcodeGraphic({ code }: { code: string }) {
   });
 
   return (
-    <div className="mt-4 flex flex-col items-center border-t border-dashed border-current/25 pt-3">
+    <div className="mt-4 flex flex-col items-center border-t border-dashed border-[#D4D4D8] pt-3">
       <div className="flex h-9 items-stretch justify-center gap-[1.5px]">
         {bars.slice(0, 38).map((w, i) => (
           <span
             key={i}
-            className={i % 2 === 0 ? "bg-current" : "bg-transparent"}
+            className={i % 2 === 0 ? "bg-[#111111]" : "bg-transparent"}
             style={{ width: `${w}px` }}
           />
         ))}
       </div>
-      <span className="mt-1.5 text-[10px] tracking-[0.26em] opacity-80">
+      <span className="mt-1.5 text-[10px] tracking-[0.26em] text-[#3F3F46]">
         {code}
       </span>
     </div>
@@ -69,25 +73,17 @@ export function OrderReceiptCard({
     return runSequence();
   }, [runSequence, runKey]);
 
-  const isFullCod =
-    order.payment_mode === "full_cod" ||
-    !order.receipt_path ||
-    order.receipt_path.endsWith("/cod-no-receipt");
+  const {
+    isFullCod,
+    subtotal,
+    shippingFee,
+    hasShippingFee,
+    total,
+    paidNow,
+    remainingCod,
+  } = getOrderFinancials(order);
 
-  const paidNow =
-    typeof order.paid_amount === "number"
-      ? order.paid_amount
-      : isFullCod
-        ? 0
-        : order.total_amount;
-
-  const remainingCod =
-    typeof order.remaining_cod_amount === "number"
-      ? order.remaining_cod_amount
-      : isFullCod
-        ? order.total_amount
-        : 0;
-
+  const statusText = getCustomerOrderStatusLabel(order, t, locale);
   const govLabel = getGovernorateLabel(
     order.governorate || order.city,
     locale
@@ -107,8 +103,8 @@ export function OrderReceiptCard({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-lg border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-2.5 py-1 text-[10px] font-semibold text-[#D4AF37]">
-                {t.orders.status[order.status]}
+              <span className="max-w-[11.5rem] truncate rounded-lg border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-2.5 py-1 text-[10px] font-semibold text-[#D4AF37]">
+                {statusText}
               </span>
               <button
                 type="button"
@@ -132,37 +128,42 @@ export function OrderReceiptCard({
                   ? isAr
                     ? "جاري طباعة الفاتورة..."
                     : "Printing thermal receipt"
-                  : `${order.order_code} · ${t.orders.status[order.status]}`}
+                  : `${order.order_code} · ${statusText}`}
             </ReceiptPrinter.Status>
           </ReceiptPrinter.Screen>
         </ReceiptPrinter.Machine>
 
         <ReceiptPrinter.Output>
           <ReceiptPrinter.Paper>
-            <div className="border-b border-dashed border-current/25 pb-3 text-center">
-              <p className="text-xs font-extrabold uppercase tracking-[0.26em]">
+            <div className="border-b border-dashed border-[#D4D4D8] pb-3 text-center text-[#111111]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.26em] text-[#111111]">
                 ULTIMATE WEAR
               </p>
-              <p className="mt-1 text-[10px] opacity-75">
+              <p className="mt-1 text-[10px] text-[#3F3F46]">
                 {new Date(order.created_at).toLocaleString()}
               </p>
-              <p className="mt-0.5 text-[10px] opacity-75">
-                {govLabel}
+              <p className="mt-0.5 text-[10px] text-[#3F3F46]">{govLabel}</p>
+              <p className="mt-1 text-[10px] font-semibold text-[#18181B]">
+                {isFullCod
+                  ? order.status === "pending_verification"
+                    ? t.orders.codPendingBadge
+                    : `${t.orders.cashOnDelivery} · ${statusText}`
+                  : statusText}
               </p>
             </div>
 
-            <div className="mt-3 space-y-2 border-b border-dashed border-current/25 pb-3 text-[11px]">
+            <div className="mt-3 space-y-2 border-b border-dashed border-[#D4D4D8] pb-3 text-[11px] text-[#111111]">
               {order.order_items?.map((item) => (
                 <div key={item.id} className="space-y-0.5">
-                  <div className="flex justify-between gap-2 font-semibold">
-                    <span className="truncate">
+                  <div className="flex justify-between gap-2 font-semibold text-[#111111]">
+                    <span className="truncate text-[#111111]">
                       {isAr ? item.product_title_ar : item.product_title_en}
                     </span>
-                    <span className="shrink-0">
+                    <span className="shrink-0 text-[#111111]">
                       {item.unit_price * item.quantity} {t.shop.egp}
                     </span>
                   </div>
-                  <p className="text-[10px] opacity-75">
+                  <p className="text-[10px] text-[#3F3F46]">
                     {item.size}
                     {item.color_name ? ` · ${item.color_name}` : ""} ×{" "}
                     {item.quantity}
@@ -171,27 +172,52 @@ export function OrderReceiptCard({
               ))}
             </div>
 
-            <div className="mt-3 space-y-1.5 text-[11px]">
-              <div className="flex justify-between opacity-80">
+            <div className="mt-3 space-y-1.5 text-[11px] text-[#111111]">
+              <div className="flex justify-between text-[#3F3F46]">
                 <span>{t.cart.subtotal}</span>
-                <span>
-                  {order.total_amount} {t.shop.egp}
+                <span className="font-semibold text-[#111111]">
+                  {subtotal} {t.shop.egp}
                 </span>
               </div>
-              <div className="flex justify-between opacity-80">
-                <span>{isAr ? "الشحن" : "Shipping"}</span>
-                <span>{t.orders.shippingFree}</span>
-              </div>
-              <div className="flex justify-between font-bold text-[#9E7C14] dark:text-[#D4AF37]">
-                <span>{t.orders.paidNow}</span>
-                <span>
-                  {paidNow} {t.shop.egp}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-dashed border-current/25 pt-1.5 text-xs font-extrabold">
+
+              {hasShippingFee ? (
+                <>
+                  <div className="flex justify-between text-[#3F3F46]">
+                    <span>{t.orders.shippingLabel}</span>
+                    <span className="font-semibold text-[#111111]">
+                      {shippingFee} {t.shop.egp}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-bold text-[#111111]">
+                    <span>{t.orders.orderTotal}</span>
+                    <span>
+                      {total} {t.shop.egp}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p className="rounded border border-dashed border-[#D4D4D8] bg-[#F4F4F5] px-2 py-1 text-center text-[10px] font-semibold text-[#18181B]">
+                  {t.orders.shippingPending}
+                </p>
+              )}
+
+              {!isFullCod && (
+                <div className="flex justify-between font-bold text-[#9E7C14]">
+                  <span>{t.orders.paidNow}</span>
+                  <span>
+                    {paidNow} {t.shop.egp}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-between gap-2 border-t border-dashed border-[#D4D4D8] pt-1.5 text-xs font-extrabold text-[#111111]">
                 <span>{t.orders.remainingCod}</span>
-                <span>
-                  {remainingCod} {t.shop.egp}
+                <span className="text-end">
+                  {remainingCod !== null
+                    ? `${remainingCod} ${t.shop.egp}`
+                    : isFullCod
+                      ? `${subtotal} ${t.shop.egp} ${t.orders.remainingCodPlusShipping}`
+                      : t.orders.remainingCodPendingShipping}
                 </span>
               </div>
             </div>

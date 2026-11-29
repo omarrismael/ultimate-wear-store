@@ -2,17 +2,16 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseEnv } from "./client";
 
 /**
- * Optional service-role Supabase client — bypasses RLS when a real
+ * Optional service-role Supabase client — bypasses RLS when
  * SUPABASE_SERVICE_ROLE_KEY is configured in the server environment.
- * Guards against empty strings or accidentally reusing the publishable key.
+ * Returns null when only the publishable key is present so routes can
+ * gracefully fall back to the authenticated session client.
  */
 export function createOptionalServiceClient(): SupabaseClient | null {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!serviceKey || serviceKey.startsWith("sb_publishable_")) return null;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return null;
 
-  const { url, key: publishableKey } = getSupabaseEnv();
-  if (serviceKey === publishableKey) return null;
-
+  const { url } = getSupabaseEnv();
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

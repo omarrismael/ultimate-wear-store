@@ -13,6 +13,7 @@ import {
   DEFAULT_STORE_SETTINGS,
 } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/context";
+import { normalizeSectionTypography } from "@/lib/product-category";
 import { ProductCard } from "./ProductCard";
 
 interface ShopSectionProps {
@@ -54,7 +55,12 @@ export function ShopSection({
   const sectionLabelMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const sec of sections) {
-      map.set(sec.slug, locale === "ar" ? sec.label_ar : sec.label_en);
+      map.set(
+        sec.slug,
+        locale === "ar"
+          ? sec.label_ar
+          : normalizeSectionTypography(sec.label_en)
+      );
     }
     return map;
   }, [sections, locale]);
@@ -106,7 +112,10 @@ export function ShopSection({
               </button>
 
               {activeSections.map((sec) => {
-                const label = locale === "ar" ? sec.label_ar : sec.label_en;
+                const label =
+                  locale === "ar"
+                    ? sec.label_ar
+                    : normalizeSectionTypography(sec.label_en);
                 return (
                   <button
                     key={sec.slug}

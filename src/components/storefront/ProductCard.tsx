@@ -7,6 +7,7 @@ import type { Product, ProductColorVariant, ProductSize } from "@/types";
 import { useI18n } from "@/lib/i18n/context";
 import { useCart } from "@/components/providers/CartProvider";
 import { SpotlightCard } from "@/components/react-bits/SpotlightCard";
+import { resolveProductBadgeLabel } from "@/lib/product-category";
 
 interface ProductCardProps {
   product: Product;
@@ -53,10 +54,12 @@ export function ProductCard({
   const title = locale === "ar" ? product.title_ar : product.title_en;
   const description =
     locale === "ar" ? product.description_ar : product.description_en;
-  const badgeText =
-    categoryLabel ||
-    (t.shop.categories as Record<string, string>)[product.category] ||
-    product.category;
+  const badgeText = resolveProductBadgeLabel({
+    product,
+    categoryLabel,
+    categoriesDict: t.shop.categories as Record<string, string>,
+    locale,
+  });
   const isSingle = viewMode === "single";
 
   return (
@@ -153,7 +156,7 @@ export function ProductCard({
                   className={`font-display uppercase ${
                     isSingle
                       ? "text-base font-bold text-[var(--text-primary)] sm:text-xl"
-                      : "line-clamp-1 text-xs font-bold text-[var(--text-primary)] min-[400px]:text-[13px] sm:line-clamp-2 sm:text-base"
+                      : "line-clamp-2 text-xs font-bold leading-snug text-[var(--text-primary)] min-[400px]:text-[13px] sm:text-base"
                   }`}
                 >
                   {title}

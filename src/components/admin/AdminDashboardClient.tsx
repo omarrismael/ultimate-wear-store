@@ -9,6 +9,7 @@ import {
   Eye,
   MessageCircle,
   PackagePlus,
+  Printer,
   Search,
   Star,
   Trash2,
@@ -24,9 +25,15 @@ import type {
 import {
   DEFAULT_STORE_SECTIONS,
   DEFAULT_STORE_SETTINGS,
+  PRIMARY_ADMIN_EMAIL,
 } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/context";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { formatWhatsAppUrl } from "@/lib/security/validation";
+import {
+  getCustomerOrderStatusLabel,
+  getOrderFinancials,
+} from "@/lib/orders/pricing";
 import { Navbar } from "@/components/layout/Navbar";
 import { ElectricLoader } from "@/components/brand/ElectricLoader";
 import {
@@ -35,6 +42,7 @@ import {
 } from "./ProductEditorModal";
 import { SectionsManagerTab } from "./SectionsManagerTab";
 import { SalesAnalyticsTab } from "./SalesAnalyticsTab";
+import { AdminPrintableReceipt } from "./AdminPrintableReceipt";
 
 const EMPTY_FORM: ProductFormState = {
   title_en: "",
@@ -65,13 +73,22 @@ export function AdminDashboardClient({
   initialSections = DEFAULT_STORE_SECTIONS,
   initialSettings = DEFAULT_STORE_SETTINGS,
   syncedWithDatabase: initialSynced = true,
+  isAdmin = false,
 }: {
   initialProducts: Product[];
   initialSections?: StoreSection[];
   initialSettings?: StoreSettings;
   syncedWithDatabase?: boolean;
+  isAdmin?: boolean;
 }) {
   const { locale, t } = useI18n();
+  const { user, profile } = useAuth();
+  const isVerifiedAdmin = Boolean(
+    isAdmin &&
+      (!profile ||
+        profile.is_admin ||
+        user?.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL)
+  );
 
   const [tab, setTab] = useState<
     "products" | "sections" | "orders" | "analytics"
@@ -105,6 +122,23 @@ export function AdminDashboardClient({
     null
   );
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
+  const [shippingDrafts, setShippingDrafts] = useState<Record<string, string>>(
+    {}
+  );
+  const [savingShippingId, setSavingShippingId] = useState<string | null>(null);
+  const [shippingSavedId, setShippingSavedId] = useState<string | null>(null);
+  const [printOrder, setPrintOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    const cleanupPrint = () => {
+      document.body.classList.remove("printing-admin-receipt");
+    };
+    window.addEventListener("afterprint", cleanupPrint);
+    return () => {
+      window.removeEventListener("afterprint", cleanupPrint);
+      cleanupPrint();
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -132,7 +166,18 @@ export function AdminDashboardClient({
       const res = await fetch(`/api/admin/orders${qs}`);
       if (res.ok) {
         const data = await res.json();
-        setOrders(data.orders || []);
+        const loadedOrders: Order[] = data.orders || [];
+        setOrders(loadedOrders);
+        setShippingDrafts((prev) => {
+          const next = { ...prev };
+          for (const ord of loadedOrders) {
+            next[ord.id] =
+              ord.shipping_fee !== null && ord.shipping_fee !== undefined
+                ? String(ord.shipping_fee)
+                : "";
+          }
+          return next;
+        });
       }
     } finally {
       setLoadingOrders(false);
@@ -331,13 +376,89 @@ export function AdminDashboardClient({
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
+      const data = await res.json().catch(() => null);
       setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status } : o))
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                ...(data?.order || { status }),
+                receipt_signed_url: o.receipt_signed_url,
+                order_items: data?.order?.order_items || o.order_items,
+              }
+            : o
+        )
       );
     } else {
       const data = await res.json().catch(() => null);
       setActionError(data?.error || "Failed to update order status.");
     }
+  };
+
+  const handleSaveShippingFee = async (orderId: string) => {
+    setActionError(null);
+    const raw = (shippingDrafts[orderId] ?? "").trim();
+    if (raw === "") {
+      setActionError(t.admin.invalidShippingFee);
+      return;
+    }
+    const parsedFee = Number(raw);
+    if (!Number.isFinite(parsedFee) || parsedFee < 0) {
+      setActionError(t.admin.invalidShippingFee);
+      return;
+    }
+
+    setSavingShippingId(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shipping_fee: parsedFee }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.order) {
+        setActionError(data?.error || "Failed to update shipping fee.");
+        return;
+      }
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                ...data.order,
+                receipt_signed_url: o.receipt_signed_url,
+                order_items: data.order.order_items || o.order_items,
+              }
+            : o
+        )
+      );
+      setShippingDrafts((prev) => ({
+        ...prev,
+        [orderId]:
+          data.order.shipping_fee !== null &&
+          data.order.shipping_fee !== undefined
+            ? String(data.order.shipping_fee)
+            : String(parsedFee),
+      }));
+      setShippingSavedId(orderId);
+      window.setTimeout(() => {
+        setShippingSavedId((cur) => (cur === orderId ? null : cur));
+      }, 2000);
+    } finally {
+      setSavingShippingId(null);
+    }
+  };
+
+  const handlePrintOrder = (order: Order) => {
+    if (!isVerifiedAdmin) return;
+    setPrintOrder(order);
+    document.body.classList.add("printing-admin-receipt");
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.print();
+      }, 60);
+    });
   };
 
   const handleDeleteOrder = async (orderId: string) => {
@@ -704,134 +825,218 @@ export function AdminDashboardClient({
               </div>
             ) : (
               <div className="mt-6 space-y-4">
-                {orders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-                      <div>
-                        <p className="font-mono text-sm font-bold text-[var(--accent-gold-ink)]">
-                          {order.order_code}
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--text-primary)]">
-                          {order.customer_email} ·{" "}
-                          <span className="font-mono">
-                            {order.customer_phone}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                          {order.city} — {order.shipping_address}
-                        </p>
-                      </div>
+                {orders.map((order) => {
+                  const {
+                    isFullCod,
+                    subtotal,
+                    shippingFee,
+                    hasShippingFee,
+                    total,
+                    paidNow,
+                    remainingCod,
+                  } = getOrderFinancials(order);
+                  const canEditShipping =
+                    order.status === "pending_verification" ||
+                    order.status === "confirmed";
+                  const shippingInputVal =
+                    shippingDrafts[order.id] ??
+                    (order.shipping_fee !== null &&
+                    order.shipping_fee !== undefined
+                      ? String(order.shipping_fee)
+                      : "");
 
-                      <div className="text-end">
-                        <p className="font-mono text-lg font-bold text-[var(--accent-gold-ink)]">
-                          {order.total_amount} {t.shop.egp}
-                        </p>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {order.payment_mode === "full_cod" ||
-                          !order.receipt_path ||
-                          order.receipt_path.endsWith("/cod-no-receipt")
-                            ? locale === "ar"
-                              ? "100% كاش عند التوصيل"
-                              : "100% Cash on Delivery"
-                            : `${t.orders.paymentMethod[order.payment_method]} (100% Transfer)`}
-                          {order.sender_phone ? ` (${order.sender_phone})` : ""}
-                        </p>
-                        <p className="font-mono mt-0.5 text-[11px] text-[var(--text-muted)]">
-                          {t.orders.paidNow}:{" "}
-                          {typeof order.paid_amount === "number"
-                            ? order.paid_amount
-                            : order.payment_mode === "full_cod"
-                              ? 0
-                              : order.total_amount}{" "}
-                          {t.shop.egp} · {t.orders.remainingCod}:{" "}
-                          {typeof order.remaining_cod_amount === "number"
-                            ? order.remaining_cod_amount
-                            : order.payment_mode === "full_cod"
-                              ? order.total_amount
-                              : 0}{" "}
-                          {t.shop.egp}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 space-y-1 text-xs text-[var(--text-secondary)]">
-                      {order.order_items?.map((item) => (
-                        <div key={item.id} className="flex justify-between">
-                          <span>
-                            {locale === "ar"
-                              ? item.product_title_ar
-                              : item.product_title_en}{" "}
-                            ({item.size}
-                            {item.color_name ? ` · ${item.color_name}` : ""}) ×{" "}
-                            {item.quantity}
-                          </span>
-                          <span className="font-mono">
-                            {item.unit_price * item.quantity} {t.shop.egp}
-                          </span>
+                  return (
+                    <div
+                      key={order.id}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+                        <div>
+                          <p className="font-mono text-sm font-bold text-[var(--accent-gold-ink)]">
+                            {order.order_code}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--text-primary)]">
+                            {order.customer_email} ·{" "}
+                            <span className="font-mono">
+                              {order.customer_phone}
+                            </span>
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                            {order.city} — {order.shipping_address}
+                          </p>
+                          <p className="mt-1 text-[11px] font-medium text-[var(--text-muted)]">
+                            {getCustomerOrderStatusLabel(order, t, locale)}
+                          </p>
                         </div>
-                      ))}
-                    </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
-                      <div className="flex flex-wrap gap-2">
-                        {ORDER_STATUSES.map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => handleUpdateOrderStatus(order.id, st)}
-                            className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                              order.status === st
-                                ? "border-[#D4AF37] bg-[#D4AF37] text-[#09090B]"
-                                : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[#D4AF37]"
-                            }`}
-                          >
-                            {t.orders.status[st]}
-                          </button>
+                        <div className="text-end">
+                          <p className="font-mono text-lg font-bold text-[var(--accent-gold-ink)]">
+                            {hasShippingFee ? total : subtotal} {t.shop.egp}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {isFullCod
+                              ? locale === "ar"
+                                ? "100% كاش عند التوصيل"
+                                : "100% Cash on Delivery"
+                              : `${t.orders.paymentMethod[order.payment_method]} (100% Transfer)`}
+                            {order.sender_phone
+                              ? ` (${order.sender_phone})`
+                              : ""}
+                          </p>
+                          <p className="font-mono mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {t.cart.subtotal}: {subtotal} {t.shop.egp} ·{" "}
+                            {hasShippingFee
+                              ? `${t.orders.shippingLabel}: ${shippingFee} ${t.shop.egp}`
+                              : t.orders.shippingPending}
+                          </p>
+                          <p className="font-mono mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {!isFullCod && (
+                              <>
+                                {t.orders.paidNow}: {paidNow} {t.shop.egp} ·{" "}
+                              </>
+                            )}
+                            {t.orders.remainingCod}:{" "}
+                            {remainingCod !== null
+                              ? `${remainingCod} ${t.shop.egp}`
+                              : isFullCod
+                                ? `${subtotal} ${t.shop.egp} ${t.orders.remainingCodPlusShipping}`
+                                : t.orders.remainingCodPendingShipping}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 space-y-1 text-xs text-[var(--text-secondary)]">
+                        {order.order_items?.map((item) => (
+                          <div key={item.id} className="flex justify-between">
+                            <span>
+                              {locale === "ar"
+                                ? item.product_title_ar
+                                : item.product_title_en}{" "}
+                              ({item.size}
+                              {item.color_name ? ` · ${item.color_name}` : ""})
+                              × {item.quantity}
+                            </span>
+                            <span className="font-mono">
+                              {item.unit_price * item.quantity} {t.shop.egp}
+                            </span>
+                          </div>
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {order.receipt_signed_url && (
+                      {canEditShipping && (
+                        <div className="mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-[#D4AF37]/30 bg-[var(--bg-page)] px-3.5 py-2.5">
+                          <label
+                            htmlFor={`shipping-fee-${order.id}`}
+                            className="text-xs font-semibold text-[var(--text-primary)]"
+                          >
+                            {t.admin.shippingFeeLabel}
+                          </label>
+                          <input
+                            id={`shipping-fee-${order.id}`}
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={shippingInputVal}
+                            onChange={(e) =>
+                              setShippingDrafts((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="0"
+                            className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[#D4AF37] focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            {t.shop.egp}
+                          </span>
                           <button
                             type="button"
-                            onClick={() =>
-                              setLightboxReceipt(
-                                order.receipt_signed_url ?? null
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/60 px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-ink)] hover:bg-[#D4AF37] hover:text-[#09090B]"
+                            disabled={savingShippingId === order.id}
+                            onClick={() => handleSaveShippingFee(order.id)}
+                            className="rounded-lg bg-[#D4AF37] px-3.5 py-1.5 text-xs font-bold text-[#09090B] transition-opacity hover:opacity-90 disabled:opacity-50"
                           >
-                            <Eye className="h-3.5 w-3.5" />
-                            {t.admin.viewReceipt}
+                            {savingShippingId === order.id
+                              ? t.admin.savingShippingFee
+                              : t.admin.saveShippingFee}
                           </button>
-                        )}
-                        <a
-                          href={formatWhatsAppUrl(
-                            order.customer_phone,
-                            `ULTIMATE Order ${order.order_code}`
+                          {shippingSavedId === order.id && (
+                            <span className="text-[11px] font-semibold text-emerald-500">
+                              ✓
+                            </span>
                           )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[#D4AF37] hover:text-[#D4AF37]"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
-                          {t.admin.whatsappCustomer}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteOrderId(order.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          {t.admin.deleteOrder}
-                        </button>
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                        <div className="flex flex-wrap gap-2">
+                          {ORDER_STATUSES.map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() =>
+                                handleUpdateOrderStatus(order.id, st)
+                              }
+                              className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                order.status === st
+                                  ? "border-[#D4AF37] bg-[#D4AF37] text-[#09090B]"
+                                  : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[#D4AF37]"
+                              }`}
+                            >
+                              {t.orders.status[st]}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isVerifiedAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handlePrintOrder(order)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/60 bg-[#D4AF37]/10 px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-ink)] transition-colors hover:bg-[#D4AF37] hover:text-[#09090B]"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                              {t.admin.printReceipt}
+                            </button>
+                          )}
+                          {order.receipt_signed_url && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxReceipt(
+                                  order.receipt_signed_url ?? null
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/60 px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-ink)] hover:bg-[#D4AF37] hover:text-[#09090B]"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              {t.admin.viewReceipt}
+                            </button>
+                          )}
+                          <a
+                            href={formatWhatsAppUrl(
+                              order.customer_phone,
+                              `ULTIMATE Order ${order.order_code}`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[#D4AF37] hover:text-[#D4AF37]"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
+                            {t.admin.whatsappCustomer}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteOrderId(order.id)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            {t.admin.deleteOrder}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -926,6 +1131,8 @@ export function AdminDashboardClient({
           </div>
         </div>
       )}
+
+      {isVerifiedAdmin && <AdminPrintableReceipt order={printOrder} />}
     </div>
   );
 }

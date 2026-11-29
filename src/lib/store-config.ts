@@ -5,6 +5,7 @@ import {
   DEFAULT_STORE_SECTIONS,
   DEFAULT_STORE_SETTINGS,
 } from "@/lib/constants";
+import { normalizeSectionTypography } from "@/lib/product-category";
 import type {
   Product,
   ProductColorVariant,
@@ -84,7 +85,12 @@ export async function getStoreConfig(supabase: SupabaseClient): Promise<{
     syncedWithDatabase = false;
   }
 
-  sections = [...sections].sort((a, b) => a.sort_order - b.sort_order);
+  sections = [...sections]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((sec) => ({
+      ...sec,
+      label_en: normalizeSectionTypography(sec.label_en),
+    }));
 
   // Normalize legacy Arabic hero typo if stored in database/local overrides
   if (settings.hero_headline_ar === "اللقلة فقط." || settings.hero_headline_ar === "للقِلّة فقط.") {

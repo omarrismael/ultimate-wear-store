@@ -449,11 +449,11 @@ export function FlyingHoodiesHero({
 
         {/* Bottom Spatial Corner Telemetry */}
         <div
-          className={`relative z-30 mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[9px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)] transition-all duration-300 min-[400px]:text-[10px] sm:mt-3 sm:pt-3 sm:tracking-[0.2em] ${
+          className={`relative z-30 mt-2 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[9px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)] transition-all duration-300 min-[400px]:text-[10px] sm:mt-3 sm:pt-3 sm:tracking-[0.2em] ${
             hoveredHeroId ? "blur-[2px] opacity-55" : ""
           }`}
         >
-          <span className="font-editorial truncate text-xs normal-case italic tracking-normal text-[var(--text-secondary)] sm:text-sm">
+          <span className="font-editorial min-w-0 truncate text-xs normal-case italic tracking-normal text-[var(--text-secondary)] sm:text-sm">
             {subheadlineText}
           </span>
           <button

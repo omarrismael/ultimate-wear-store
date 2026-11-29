@@ -70,26 +70,26 @@ const receiptToothPoints = Array.from(
 const receiptClipPath = `polygon(0 0, 100% 0, 100% calc(100% - ${receiptToothDepth}px), ${receiptToothPoints})`;
 
 const printingTransformKeyframes = [
-  "translateY(calc(-100% + 2px))",
-  "translateY(-91%)",
-  "translateY(-91%)",
-  "translateY(-81%)",
-  "translateY(-81%)",
-  "translateY(-70%)",
-  "translateY(-70%)",
-  "translateY(-58%)",
-  "translateY(-58%)",
-  "translateY(-45%)",
-  "translateY(-45%)",
-  "translateY(-32%)",
-  "translateY(-32%)",
-  "translateY(-20%)",
-  "translateY(-20%)",
-  "translateY(-10%)",
-  "translateY(-10%)",
-  "translateY(-3%)",
-  "translateY(-3%)",
-  "translateY(0%)",
+  "translate3d(0, -96%, 0)",
+  "translate3d(0, -88%, 0)",
+  "translate3d(0, -88%, 0)",
+  "translate3d(0, -78%, 0)",
+  "translate3d(0, -78%, 0)",
+  "translate3d(0, -68%, 0)",
+  "translate3d(0, -68%, 0)",
+  "translate3d(0, -56%, 0)",
+  "translate3d(0, -56%, 0)",
+  "translate3d(0, -44%, 0)",
+  "translate3d(0, -44%, 0)",
+  "translate3d(0, -32%, 0)",
+  "translate3d(0, -32%, 0)",
+  "translate3d(0, -20%, 0)",
+  "translate3d(0, -20%, 0)",
+  "translate3d(0, -10%, 0)",
+  "translate3d(0, -10%, 0)",
+  "translate3d(0, -3%, 0)",
+  "translate3d(0, -3%, 0)",
+  "translate3d(0, 0%, 0)",
 ];
 
 const printingKeyframeTimes = [
@@ -318,13 +318,44 @@ function ReceiptPrinterPaper({
   return (
     <article
       className={cn(
-        "relative z-10 min-h-80 bg-grayscale-1 bg-[url('/textures/receipt-paper.webp')] bg-cover px-6 pt-7 pb-8 font-mono text-grayscale-12 bg-blend-soft-light dark:bg-grayscale-12 dark:text-grayscale-1",
+        "relative z-10 min-h-80 px-6 pt-7 pb-9 font-mono text-[#111111]",
         className
       )}
-      style={{ clipPath: receiptClipPath, ...style }}
+      style={{
+        color: "#111111",
+        WebkitTransform: "translate3d(0, 0, 0)",
+        transform: "translate3d(0, 0, 0)",
+        WebkitBackfaceVisibility: "visible",
+        backfaceVisibility: "visible",
+        transformStyle: "flat",
+        ...style,
+      }}
       {...props}
     >
-      {children}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 bg-[#FFFFFF]"
+        style={{
+          backgroundColor: "#ffffff",
+          backgroundImage: "url('/textures/receipt-paper.webp')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          WebkitClipPath: receiptClipPath,
+          clipPath: receiptClipPath,
+        }}
+      />
+      <div
+        className="relative z-10 text-[#111111]"
+        style={{
+          color: "#111111",
+          WebkitTransform: "translate3d(0, 0, 0)",
+          transform: "translate3d(0, 0, 0)",
+          WebkitBackfaceVisibility: "visible",
+          backfaceVisibility: "visible",
+        }}
+      >
+        {children}
+      </div>
     </article>
   );
 }
@@ -334,7 +365,7 @@ function ReceiptPrinterOutput({
   className,
   ...props
 }: ReceiptPrinterOutputProps) {
-  const { animate, feedMotion, shouldMove, stage } = useReceiptPrinter(
+  const { feedMotion, shouldMove, stage } = useReceiptPrinter(
     "ReceiptPrinter.Output"
   );
   const isReceiptVisible = stage !== "processing";
@@ -344,7 +375,7 @@ function ReceiptPrinterOutput({
   return (
     <div
       className={cn(
-        "relative z-50 -mt-4 min-h-[28rem] w-[calc(80%+3rem)] max-w-full overflow-hidden px-6 pb-4",
+        "relative z-50 -mt-4 w-[calc(80%+3rem)] max-w-full overflow-x-clip overflow-y-hidden px-6 pb-4",
         className
       )}
       {...props}
@@ -352,27 +383,37 @@ function ReceiptPrinterOutput({
       {isReceiptVisible ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-6 -top-1 z-20 h-2 bg-grayscale-12/75 blur-[6px] dark:bg-grayscale-1/75"
+          className="pointer-events-none absolute inset-x-6 -top-1 z-20 h-2 bg-grayscale-12/75 dark:bg-grayscale-1/75"
+          style={{
+            WebkitFilter: "blur(6px)",
+            filter: "blur(6px)",
+          }}
         />
       ) : null}
 
       <motion.div
         animate={{
-          opacity: isReceiptVisible ? 1 : 0,
+          opacity: 1,
           transform:
             stage === "printing" && shouldMove
               ? shouldUseSteppedFeed
                 ? printingTransformKeyframes
-                : "translateY(0%)"
+                : "translate3d(0, 0%, 0)"
               : isReceiptVisible || !shouldMove
-                ? "translateY(0%)"
-                : "translateY(calc(-100% + 2px))",
+                ? "translate3d(0, 0%, 0)"
+                : "translate3d(0, -96%, 0)",
         }}
-        aria-hidden={stage !== "complete"}
-        className="relative isolate before:pointer-events-none before:absolute before:inset-x-3 before:top-3 before:bottom-4 before:z-0 before:rounded-sm before:shadow-[0_8px_24px_color-mix(in_oklab,var(--color-grayscale-12)_24%,transparent)] before:content-[''] after:pointer-events-none after:absolute after:right-[8%] after:bottom-0 after:left-[8%] after:z-0 after:h-3 after:translate-y-1.5 after:rounded-full after:bg-grayscale-12/10 after:blur-lg after:content-[''] dark:before:shadow-[0_8px_24px_color-mix(in_oklab,var(--color-grayscale-1)_20%,transparent)] dark:after:bg-grayscale-1/10"
+        className="relative z-10"
         initial={false}
+        style={{
+          opacity: 1,
+          WebkitBackfaceVisibility: "visible",
+          backfaceVisibility: "visible",
+          transformStyle: "flat",
+          WebkitFilter: "drop-shadow(0 10px 22px rgba(0, 0, 0, 0.22))",
+          filter: "drop-shadow(0 10px 22px rgba(0, 0, 0, 0.22))",
+        }}
         transition={{
-          opacity: { duration: animate ? 0.16 : 0, ease: easeOut },
           transform: {
             duration: shouldMove ? 1.75 : 0,
             ease: shouldUseSteppedFeed ? "linear" : easeInOut,

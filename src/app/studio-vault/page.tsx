@@ -1,6 +1,7 @@
 import React from "react";
 import type { Product } from "@/types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { checkIsAdminUser } from "@/lib/security/admin-auth";
 import {
   enrichProductsWithOverrides,
   getStoreConfig,
@@ -10,7 +11,10 @@ import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 export const dynamic = "force-dynamic";
 
 export default async function StudioVaultPage() {
-  const supabase = await createServerSupabaseClient();
+  const [{ isAdmin }, supabase] = await Promise.all([
+    checkIsAdminUser(),
+    createServerSupabaseClient(),
+  ]);
   const [{ data }, storeConfig] = await Promise.all([
     supabase
       .from("products")
@@ -27,6 +31,7 @@ export default async function StudioVaultPage() {
       initialSections={storeConfig.sections}
       initialSettings={storeConfig.settings}
       syncedWithDatabase={storeConfig.syncedWithDatabase}
+      isAdmin={isAdmin}
     />
   );
 }

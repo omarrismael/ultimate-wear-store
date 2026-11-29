@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminApi } from "@/lib/security/admin-auth";
 import { createOptionalServiceClient } from "@/lib/supabase/service";
 import { adminOrderStatusSchema, uuidSchema } from "@/lib/security/validation";
+import { isOrderFullCod } from "@/lib/orders/pricing";
 
 export async function PATCH(
   request: NextRequest,
@@ -20,17 +21,70 @@ export async function PATCH(
     const parsed = adminOrderStatusSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid order status" },
+        { error: parsed.error.issues[0]?.message || "Invalid order update payload" },
         { status: 400 }
       );
     }
 
     const dbWriter = createOptionalServiceClient() ?? supabase;
+
+    const updatePayload: Record<string, unknown> = {};
+    if (parsed.data.status !== undefined) {
+      updatePayload.status = parsed.data.status;
+    }
+
+    if (parsed.data.shipping_fee !== undefined) {
+      const shippingFee =
+        parsed.data.shipping_fee === null
+          ? null
+          : Math.round(parsed.data.shipping_fee * 100) / 100;
+
+      const { data: existingOrder, error: fetchErr } = await dbWriter
+        .from("orders")
+        .select(
+          "id, total_amount, paid_amount, payment_mode, receipt_path, order_items(unit_price, quantity)"
+        )
+        .eq("id", id)
+        .maybeSingle();
+
+      if (fetchErr || !existingOrder) {
+        return NextResponse.json(
+          { error: fetchErr?.message || "Order not found" },
+          { status: fetchErr ? 400 : 404 }
+        );
+      }
+
+      const items = Array.isArray(existingOrder.order_items)
+        ? existingOrder.order_items
+        : [];
+      const subtotal =
+        items.length > 0
+          ? items.reduce(
+              (sum, item) =>
+                sum + Number(item.unit_price || 0) * Number(item.quantity || 0),
+              0
+            )
+          : Number(existingOrder.total_amount || 0);
+
+      const fullCod = isOrderFullCod(existingOrder);
+      const paidNow = fullCod
+        ? 0
+        : typeof existingOrder.paid_amount === "number"
+          ? existingOrder.paid_amount
+          : subtotal;
+
+      const nextTotal = shippingFee !== null ? subtotal + shippingFee : subtotal;
+      const nextRemainingCod = Math.max(0, Math.round(nextTotal - paidNow));
+
+      updatePayload.shipping_fee = shippingFee;
+      updatePayload.remaining_cod_amount = nextRemainingCod;
+    }
+
     const { data, error: updateErr } = await dbWriter
       .from("orders")
-      .update({ status: parsed.data.status })
+      .update(updatePayload)
       .eq("id", id)
-      .select("*")
+      .select("*, order_items(*)")
       .single();
 
     if (updateErr || !data) {
@@ -43,7 +97,7 @@ export async function PATCH(
     return NextResponse.json({ order: data });
   } catch {
     return NextResponse.json(
-      { error: "Unable to update order status" },
+      { error: "Unable to update order" },
       { status: 500 }
     );
   }

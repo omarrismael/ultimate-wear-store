@@ -14,6 +14,10 @@ import { useCart } from "@/components/providers/CartProvider";
 import { useLenis } from "@/components/providers/LenisProvider";
 import { CircularCarousel } from "@/components/react-bits/CircularCarousel";
 import { getProductCarouselItems } from "@/lib/product-angles";
+import {
+  normalizeSectionTypography,
+  resolveProductBadgeLabel,
+} from "@/lib/product-category";
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -95,12 +99,17 @@ export function QuickViewModal({
     locale === "ar" ? product.description_ar : product.description_en;
   const fadeColor = theme === "dark" ? "#18181D" : "#FFFFFF";
   const matchedSection = sections.find((s) => s.slug === product.category);
-  const categoryLabel = matchedSection
+  const matchedSectionLabel = matchedSection
     ? locale === "ar"
       ? matchedSection.label_ar
-      : matchedSection.label_en
-    : (t.shop.categories as Record<string, string>)[product.category] ||
-      product.category;
+      : normalizeSectionTypography(matchedSection.label_en)
+    : undefined;
+  const categoryLabel = resolveProductBadgeLabel({
+    product,
+    categoryLabel: matchedSectionLabel,
+    categoriesDict: t.shop.categories as Record<string, string>,
+    locale,
+  });
 
   return (
     <div

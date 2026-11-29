@@ -265,12 +265,26 @@ export const storeConfigUpdateSchema = z.object({
   settings: storeSettingsSchema.optional(),
 });
 
-export const adminOrderStatusSchema = z.object({
-  status: z.enum([
-    "pending_verification",
-    "confirmed",
-    "shipped",
-    "delivered",
-    "cancelled",
-  ]),
-});
+export const adminOrderStatusSchema = z
+  .object({
+    status: z
+      .enum([
+        "pending_verification",
+        "confirmed",
+        "shipped",
+        "delivered",
+        "cancelled",
+      ])
+      .optional(),
+    shipping_fee: z
+      .number()
+      .finite()
+      .min(0, "Shipping fee must be 0 or greater.")
+      .max(100000, "Shipping fee is too high.")
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (data) => data.status !== undefined || data.shipping_fee !== undefined,
+    { message: "No valid fields to update." }
+  );

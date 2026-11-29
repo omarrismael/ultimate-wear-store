@@ -107,6 +107,8 @@ export function CheckoutClient() {
   const [completedOrderCode, setCompletedOrderCode] = useState<string | null>(
     null
   );
+  const [completedOrderMode, setCompletedOrderMode] =
+    useState<PaymentMode>("full_transfer");
 
   const isTransferMode = paymentMode === "full_transfer";
   const paidNowAmount = isTransferMode ? subtotal : 0;
@@ -301,6 +303,9 @@ export function CheckoutClient() {
         // Ignore storage access errors
       }
       clearCart();
+      setCompletedOrderMode(
+        (data.order?.payment_mode as PaymentMode) || paymentMode
+      );
       setCompletedOrderCode(data.order?.order_code || "ULTIMATE");
     } catch {
       setError("Network error while creating your order.");
@@ -336,10 +341,14 @@ export function CheckoutClient() {
               {completedOrderCode}
             </p>
             <h1 className="mt-2 text-2xl font-medium text-[var(--text-primary)]">
-              {t.checkout.successTitle}
+              {completedOrderMode === "full_cod"
+                ? t.checkout.codSuccessTitle
+                : t.checkout.successTitle}
             </h1>
             <p className="mt-3 text-sm text-[var(--text-secondary)]">
-              {t.checkout.successDesc}
+              {completedOrderMode === "full_cod"
+                ? t.checkout.codSuccessDesc
+                : t.checkout.successDesc}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
@@ -763,16 +772,26 @@ export function CheckoutClient() {
                         {subtotal} {t.shop.egp}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[var(--accent-gold-ink)]">
-                      <span>{t.checkout.depositDueNow}</span>
-                      <span className="font-mono font-bold">
-                        {paidNowAmount} {t.shop.egp}
+                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                      <span>{t.orders.shippingLabel}</span>
+                      <span className="text-end font-medium text-[var(--text-primary)]">
+                        {t.orders.shippingPending}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[var(--text-primary)]">
+                    {isTransferMode && (
+                      <div className="flex items-center justify-between text-[var(--accent-gold-ink)]">
+                        <span>{t.checkout.depositDueNow}</span>
+                        <span className="font-mono font-bold">
+                          {paidNowAmount} {t.shop.egp}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-[var(--text-primary)]">
                       <span>{t.checkout.remainingCodDue}</span>
-                      <span className="font-mono font-bold">
-                        {remainingCodAmount} {t.shop.egp}
+                      <span className="text-end font-mono font-bold">
+                        {isTransferMode
+                          ? t.orders.remainingCodPendingShipping
+                          : `${remainingCodAmount} ${t.shop.egp} ${t.orders.remainingCodPlusShipping}`}
                       </span>
                     </div>
                   </div>
@@ -781,12 +800,19 @@ export function CheckoutClient() {
                     {t.policy.shippingNote}
                   </p>
 
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-4 flex items-center justify-between gap-3">
                     <span className="text-sm text-[var(--text-secondary)]">
-                      {t.checkout.totalDue}
+                      {isTransferMode
+                        ? t.checkout.totalDue
+                        : t.checkout.codTotalDue}
                     </span>
-                    <span className="font-mono text-2xl font-bold text-[var(--accent-gold-ink)]">
+                    <span className="text-end font-mono text-2xl font-bold text-[var(--accent-gold-ink)]">
                       {subtotal} {t.shop.egp}
+                      {!isTransferMode && (
+                        <span className="ms-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                          {t.orders.remainingCodPlusShipping}
+                        </span>
+                      )}
                     </span>
                   </div>
 

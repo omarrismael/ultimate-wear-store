@@ -51,7 +51,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md transition-colors duration-300">
+    <header className="sticky top-0 z-40 overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md transition-colors duration-300">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 min-[400px]:px-4 sm:px-6 lg:px-10">
         {/* Left: Brand */}
         <Link
@@ -62,39 +62,39 @@ export function Navbar() {
         </Link>
 
         {/* Center: Minimal Smooth Navigation Links */}
-        <nav className="font-display hidden items-center gap-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--text-secondary)] md:flex lg:gap-7 lg:tracking-[0.22em]">
+        <nav className="font-display hidden min-w-0 items-center gap-3 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--text-secondary)] md:flex lg:gap-7 lg:text-[11px] lg:tracking-[0.22em]">
           <Link
             href="/#showcase"
             onClick={(e) => handleSectionLink(e, "#showcase")}
-            className="transition-colors duration-200 hover:text-[#D4AF37]"
+            className="whitespace-nowrap transition-colors duration-200 hover:text-[#D4AF37]"
           >
             {t.nav.showcase}
           </Link>
           <Link
             href="/#shop"
             onClick={(e) => handleSectionLink(e, "#shop")}
-            className="transition-colors duration-200 hover:text-[#D4AF37]"
+            className="whitespace-nowrap transition-colors duration-200 hover:text-[#D4AF37]"
           >
             {t.nav.shop}
           </Link>
           <Link
             href="/#about"
             onClick={(e) => handleSectionLink(e, "#about")}
-            className="transition-colors duration-200 hover:text-[#D4AF37]"
+            className="whitespace-nowrap transition-colors duration-200 hover:text-[#D4AF37]"
           >
             {t.nav.about}
           </Link>
           <button
             type="button"
             onClick={() => setPolicyOpen(true)}
-            className="uppercase transition-colors duration-200 hover:text-[#D4AF37]"
+            className="whitespace-nowrap uppercase transition-colors duration-200 hover:text-[#D4AF37]"
           >
             {t.nav.policy}
           </button>
           {user && (
             <Link
               href="/orders"
-              className="transition-colors duration-200 hover:text-[#D4AF37]"
+              className="whitespace-nowrap transition-colors duration-200 hover:text-[#D4AF37]"
             >
               {t.nav.orders}
             </Link>
@@ -102,7 +102,7 @@ export function Navbar() {
           {isAdmin && (
             <Link
               href={ADMIN_PORTAL_PATH}
-              className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/10 px-3 py-1 text-[10px] font-semibold text-[#D4AF37] transition-colors hover:bg-[#D4AF37] hover:text-[#09090B]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/10 px-2.5 py-1 text-[10px] font-semibold text-[#D4AF37] transition-colors hover:bg-[#D4AF37] hover:text-[#09090B] lg:px-3"
             >
               <ShieldCheck className="h-3 w-3" />
               {t.nav.admin}
@@ -148,7 +148,7 @@ export function Navbar() {
                 title={user.email}
               >
                 <UserCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span className="hidden max-w-[96px] truncate sm:inline">
+                <span className="hidden max-w-[96px] truncate sm:inline md:hidden lg:inline">
                   {profile?.phone || user.email}
                 </span>
               </button>
@@ -166,10 +166,10 @@ export function Navbar() {
             <button
               type="button"
               onClick={openAuthModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition-all duration-200 hover:border-[#D4AF37] sm:px-3"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition-all duration-200 hover:border-[#D4AF37] sm:px-3 md:px-2 lg:px-3"
             >
               <UserIcon className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span className="hidden sm:inline">{t.nav.signIn}</span>
+              <span className="hidden sm:inline md:hidden lg:inline">{t.nav.signIn}</span>
             </button>
           )}
 
@@ -177,10 +177,10 @@ export function Navbar() {
             id="nav-cart-trigger"
             type="button"
             onClick={openCart}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#09090B] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97] sm:px-3 sm:text-[11px]"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#09090B] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97] sm:px-3 md:px-2.5 lg:px-3 sm:text-[11px]"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t.nav.cart}</span>
+            <span className="hidden sm:inline md:hidden lg:inline">{t.nav.cart}</span>
             <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#09090B] px-1 text-[10px] font-bold text-[#D4AF37]">
               {totalItems}
             </span>

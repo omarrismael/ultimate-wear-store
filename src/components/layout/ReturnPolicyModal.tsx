@@ -1,6 +1,8 @@
+// "use client"
 "use client";
 
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { ShieldCheck, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -13,6 +15,19 @@ interface ReturnPolicyModalProps {
 export function ReturnPolicyModal({ isOpen, onClose }: ReturnPolicyModalProps) {
   const { t } = useI18n();
 
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
+
+  // Escape key handling
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -24,9 +39,10 @@ export function ReturnPolicyModal({ isOpen, onClose }: ReturnPolicyModalProps) {
 
   if (!isOpen) return null;
 
-  return (
+  // Modal markup – rendered via portal to ensure it sits above all other UI
+  const modal = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="return-policy-title"
@@ -34,8 +50,9 @@ export function ReturnPolicyModal({ isOpen, onClose }: ReturnPolicyModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-fade-up relative w-full max-w-lg rounded-2xl border border-[#D4AF37]/50 bg-[var(--bg-surface)] p-6 shadow-2xl sm:p-8"
+        className="relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl border border-[#D4AF37]/50 bg-[var(--bg-surface)] p-6 shadow-2xl sm:p-8"
       >
+        {/* Close button – top right for quick dismiss */}
         <button
           type="button"
           onClick={onClose}
@@ -73,14 +90,17 @@ export function ReturnPolicyModal({ isOpen, onClose }: ReturnPolicyModalProps) {
           </p>
         </div>
 
+        {/* Sticky close button at bottom */}
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full rounded-xl bg-[#D4AF37] py-2.5 text-xs font-bold uppercase tracking-wider text-[#09090B]"
+          className="mt-5 w-full rounded-xl bg-[#D4AF37] py-2.5 text-xs font-bold uppercase tracking-wider text-[#09090B] sticky bottom-0"
         >
           {t.policy.close}
         </button>
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }

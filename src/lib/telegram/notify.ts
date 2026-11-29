@@ -61,18 +61,25 @@ export async function sendOrderTelegramNotification(
     order.payment_mode === "full_cod" ||
     !order.receipt_path ||
     order.receipt_path.endsWith("/cod-no-receipt");
-  const paidNow =
-    typeof order.paid_amount === "number"
+  const subtotal = order.total_amount;
+  const hasShippingFee =
+    typeof order.shipping_fee === "number" &&
+    Number.isFinite(order.shipping_fee) &&
+    order.shipping_fee >= 0;
+  const shippingFee = hasShippingFee ? Number(order.shipping_fee) : null;
+  const grandTotal = hasShippingFee ? subtotal + shippingFee! : null;
+
+  const paidNow = isFullCod
+    ? 0
+    : typeof order.paid_amount === "number"
       ? order.paid_amount
+      : subtotal;
+  const remainingCodText =
+    grandTotal !== null
+      ? `${Math.max(0, grandTotal - paidNow)} EGP`
       : isFullCod
-        ? 0
-        : order.total_amount;
-  const remainingCod =
-    typeof order.remaining_cod_amount === "number"
-      ? order.remaining_cod_amount
-      : isFullCod
-        ? order.total_amount
-        : 0;
+        ? `${subtotal} EGP + Shipping (TBD)`
+        : "Shipping fee (TBD)";
 
   const paymentModeLabel = isFullCod
     ? "100% Cash on Delivery (Full COD)"
@@ -125,9 +132,15 @@ export async function sendOrderTelegramNotification(
     `<b>Items:</b>`,
     itemsLines,
     ``,
-    `<b>Total Amount:</b> <b>${order.total_amount} EGP</b>`,
-    `<b>Paid Now:</b> <b>${paidNow} EGP</b>`,
-    `<b>Remaining Cash on Delivery:</b> <b>${remainingCod} EGP</b>`,
+    `<b>Subtotal:</b> <b>${subtotal} EGP</b>`,
+    `<b>Shipping Fee:</b> ${
+      shippingFee !== null
+        ? `<b>${shippingFee} EGP</b>`
+        : "To be confirmed after confirmation"
+    }`,
+    grandTotal !== null ? `<b>Total Amount:</b> <b>${grandTotal} EGP</b>` : null,
+    !isFullCod ? `<b>Paid Now:</b> <b>${paidNow} EGP</b>` : null,
+    `<b>Remaining Cash on Delivery:</b> <b>${remainingCodText}</b>`,
     order.notes ? `<b>Notes:</b> ${escapeHtml(order.notes)}` : null,
     `<b>Receipt:</b> ${receiptLink}`,
   ]

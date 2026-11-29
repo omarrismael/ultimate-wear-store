@@ -93,6 +93,7 @@ create table if not exists public.orders (
   sender_phone text,
   transaction_ref text,
   receipt_path text,
+  shipping_fee numeric(10, 2) check (shipping_fee is null or shipping_fee >= 0),
   total_amount integer not null check (total_amount > 0),
   status text not null default 'pending_verification'
     check (status in ('pending_verification', 'confirmed', 'shipped', 'delivered', 'cancelled')),
@@ -123,6 +124,10 @@ alter table public.orders add column if not exists governorate text;
 alter table public.orders add column if not exists payment_mode text not null default 'full_transfer';
 alter table public.orders add column if not exists paid_amount integer not null default 0;
 alter table public.orders add column if not exists remaining_cod_amount integer not null default 0;
+alter table public.orders add column if not exists shipping_fee numeric(10, 2);
+alter table public.orders drop constraint if exists orders_shipping_fee_check;
+alter table public.orders add constraint orders_shipping_fee_check
+  check (shipping_fee is null or shipping_fee >= 0);
 alter table public.orders alter column receipt_path drop not null;
 update public.orders
   set payment_mode = 'full_transfer'
@@ -242,6 +247,34 @@ create trigger trg_protect_is_admin
   before update on public.profiles
   for each row execute function public.protect_is_admin_column();
 
+-- Zero-Trust shipping_fee protection: only admins may set or modify orders.shipping_fee
+create or replace function public.protect_orders_shipping_fee()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.shipping_fee is not null and auth.uid() is not null and not public.is_admin() then
+      raise exception 'Only admins can set shipping_fee';
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if new.shipping_fee is distinct from old.shipping_fee
+       and auth.uid() is not null
+       and not public.is_admin() then
+      raise exception 'Only admins can modify shipping_fee';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_orders_protect_shipping_fee on public.orders;
+create trigger trg_orders_protect_shipping_fee
+  before insert or update on public.orders
+  for each row execute function public.protect_orders_shipping_fee();
+
 -- Idempotent RPC so order owner can mark Telegram alert dispatched once
 create or replace function public.mark_order_telegram_notified(p_order_id uuid)
 returns boolean
@@ -263,55 +296,11 @@ begin
 end;
 $$;
 
--- Self-service SECURITY DEFINER profile sync so onboarding never fails on table GRANT drift
-create or replace function public.upsert_own_profile(
-  p_full_name text default null,
-  p_phone text default null,
-  p_governorate text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_email text := coalesce(auth.jwt()->>'email', '');
-  v_name text := nullif(trim(coalesce(p_full_name, '')), '');
-  v_phone text := nullif(trim(coalesce(p_phone, '')), '');
-  v_gov text := nullif(trim(coalesce(p_governorate, '')), '');
-  v_is_owner boolean := lower(v_email) = 'okhatab055@gmail.com';
-begin
-  if v_uid is null then
-    raise exception 'Unauthorized';
-  end if;
-
-  if v_email = '' then
-    select coalesce(email, '') into v_email from auth.users where id = v_uid;
-  end if;
-
-  insert into public.profiles (id, email, full_name, phone, governorate, is_admin)
-  values (v_uid, v_email, v_name, v_phone, v_gov, v_is_owner)
-  on conflict (id) do update
-    set email = coalesce(nullif(excluded.email, ''), public.profiles.email),
-        full_name = coalesce(excluded.full_name, public.profiles.full_name),
-        phone = coalesce(excluded.phone, public.profiles.phone),
-        governorate = coalesce(excluded.governorate, public.profiles.governorate);
-end;
-$$;
-
 -- ----------------------------------------------------------------------------
 -- 3. ROW LEVEL SECURITY (RLS) & EXPLICIT TABLE/FUNCTION GRANTS
 -- ----------------------------------------------------------------------------
 
-grant usage on schema public to anon, authenticated, service_role;
-
-grant all privileges on public.profiles to postgres, service_role;
-grant all privileges on public.orders to postgres, service_role;
-grant all privileges on public.order_items to postgres, service_role;
-grant all privileges on public.products to postgres, service_role;
-grant all privileges on public.store_sections to postgres, service_role;
-grant all privileges on public.store_settings to postgres, service_role;
+grant usage on schema public to anon, authenticated;
 
 grant select on public.products to anon, authenticated;
 grant insert, update, delete on public.products to authenticated;
@@ -328,8 +317,6 @@ grant select, insert, delete on public.order_items to authenticated;
 
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.mark_order_telegram_notified(uuid) to authenticated;
-revoke all on function public.upsert_own_profile(text, text, text) from public;
-grant execute on function public.upsert_own_profile(text, text, text) to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.products enable row level security;
@@ -427,6 +414,7 @@ create policy "orders_insert_own"
   with check (
     auth.uid() = user_id
     and status = 'pending_verification'
+    and shipping_fee is null
     and (
       payment_mode = 'full_cod'
       or receipt_path like (auth.uid()::text || '/%')
@@ -656,6 +644,23 @@ values
   ('zip', 'Gold Zip', 'سحاب ذهبي', 3, true, true),
   ('essential', 'Essential', 'أساسي', 4, true, true)
 on conflict (slug) do nothing;
+
+-- Normalize any PANTES typo in store_sections & prevent pants category on hoodie items
+update public.store_sections
+set label_en = regexp_replace(label_en, '\mpantes\M', 'PANTS', 'gi')
+where label_en ~* '\mpantes\M';
+
+update public.products
+set category = 'heavyweight'
+where lower(category) in ('pants', 'pantes')
+  and (
+    title_en ~* '\mhoodie\M'
+    or slug ~* 'hoodie'
+    or title_ar like '%هودي%'
+  )
+  and title_en !~* '\m(pants?|pantes|sweatpants?|joggers?|trousers?|cargo)\M'
+  and title_ar not like '%بنطلون%'
+  and title_ar not like '%بناطيل%';
 
 insert into public.store_settings (id)
 values (1)

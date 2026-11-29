@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --color-obsidian: #111114;
   --color-ivory: #FFFFFF;
@@ -56,6 +58,7 @@ html[data-theme="dark"] {
   html {
     background-color: var(--bg-page);
     color: var(--text-primary);
+    overflow-x: clip;
     scroll-behavior: auto;
   }
 
@@ -256,5 +259,28 @@ html[dir="rtl"] .font-editorial {
   .animate-fade-up,
   .animate-layout-pop {
     animation: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 8mm;
+  }
+
+  body.printing-admin-receipt > :not(#admin-printable-receipt) {
+    display: none !important;
+  }
+
+  body.printing-admin-receipt #admin-printable-receipt {
+    display: block !important;
+    width: 100%;
+    max-width: 88mm;
+    margin: 0 auto;
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
