@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { BRAND_DOMAIN } from "@/lib/constants";
 import { requireAdminApi } from "@/lib/security/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { createOptionalServiceClient } from "@/lib/supabase/service";
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     const anonymizedSnapshot = buildAnonymizedPromptPayload(analytics);
 
     const systemPrompt = [
-      "You are the Senior Merchandising & Operations Analyst for ULTIMATE (ultimate-wear.com), a luxury heavyweight hoodie brand in Egypt (currency: EGP).",
+      `You are the Senior Merchandising & Operations Analyst for ULTIMATE (${BRAND_DOMAIN}), a luxury heavyweight hoodie brand in Egypt (currency: EGP).`,
       "Analyze ONLY the provided anonymized, aggregate sales metrics and produce clear, executive, data-backed insights in BOTH English ('en') and Egyptian/Modern Business Arabic ('ar').",
       "For each language, cover:",
       "1) overallPerformance: Overall sales performance, EGP revenue, AOV, and pending-verification vs verified health.",

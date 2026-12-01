@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createOptionalServiceClient } from "@/lib/supabase/service";
-import { ADMIN_PORTAL_PATH, PRIMARY_ADMIN_EMAIL } from "@/lib/constants";
+import {
+  ADMIN_PORTAL_PATH,
+  PRIMARY_ADMIN_EMAIL,
+  SITE_URL,
+} from "@/lib/constants";
 
 function sanitizeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
@@ -11,12 +15,15 @@ function sanitizeNextPath(raw: string | null): string {
 }
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const serverOrigin = (
+    process.env.NEXT_PUBLIC_SITE_URL || SITE_URL
+  ).replace(/\/+$/, "");
   const code = searchParams.get("code");
   const next = sanitizeNextPath(searchParams.get("next"));
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/?authError=missing_code`);
+    return NextResponse.redirect(`${serverOrigin}/?authError=missing_code`);
   }
 
   try {
@@ -25,7 +32,7 @@ export async function GET(request: NextRequest) {
 
     if (error || !data.user) {
       console.error("[Auth Callback] Code exchange failed:", error?.message);
-      return NextResponse.redirect(`${origin}/?authError=oauth_failed`);
+      return NextResponse.redirect(`${serverOrigin}/?authError=oauth_failed`);
     }
 
     const user = data.user;
@@ -90,13 +97,13 @@ export async function GET(request: NextRequest) {
     // Mandatory onboarding profile completion if Google OAuth user is missing Name or Phone
     if (!isRecovery && isGoogleAuth && (!finalName || !finalPhone)) {
       return NextResponse.redirect(
-        `${origin}/complete-profile?next=${encodeURIComponent(intendedTarget)}`
+        `${serverOrigin}/complete-profile?next=${encodeURIComponent(intendedTarget)}`
       );
     }
 
-    return NextResponse.redirect(`${origin}${intendedTarget}`);
+    return NextResponse.redirect(`${serverOrigin}${intendedTarget}`);
   } catch (err) {
     console.error("[Auth Callback] Unexpected error:", err);
-    return NextResponse.redirect(`${origin}/?authError=oauth_failed`);
+    return NextResponse.redirect(`${serverOrigin}/?authError=oauth_failed`);
   }
 }

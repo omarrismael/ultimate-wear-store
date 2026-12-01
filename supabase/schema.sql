@@ -1,5 +1,5 @@
 -- ============================================================================
--- ULTIMATE (ultimate-wear.com) — Complete Supabase Schema, RLS & Storage Setup
+-- ULTIMATE (www.ultimate-wear.studio) — Complete Supabase Schema, RLS & Storage Setup
 -- Palette: Deep Black (#09090B) / Crisp White (#FFFFFF) / Luxury Gold (#D4AF37)
 -- Paste and execute this entire script inside the Supabase SQL Editor.
 -- ============================================================================

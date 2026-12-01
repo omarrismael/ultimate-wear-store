@@ -7,7 +7,10 @@ import type {
 } from "@/types";
 
 export const BRAND_NAME = "ULTIMATE";
-export const BRAND_DOMAIN = "ultimate-wear.com";
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.ultimate-wear.studio"
+).replace(/\/+$/, "");
+export const BRAND_DOMAIN = SITE_URL.replace(/^https?:\/\//, "");
 export const PRIMARY_ADMIN_EMAIL = "okhatab055@gmail.com";
 export const ADMIN_PORTAL_PATH = "/studio-vault";
 export const DEVELOPER_NAME = "Omar Khatab";

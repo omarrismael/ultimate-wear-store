@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
-import { LOCALE_COOKIE_NAME, THEME_COOKIE_NAME } from "@/lib/constants";
+import { LOCALE_COOKIE_NAME, SITE_URL, THEME_COOKIE_NAME } from "@/lib/constants";
 import type { Locale } from "@/types";
 import { AppProviders } from "@/components/providers/AppProviders";
 import type { ThemeMode } from "@/components/providers/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "ULTIMATE — Luxury Heavyweight Hoodies | ultimate-wear.com",
+  title: "ULTIMATE — Luxury Heavyweight Hoodies | www.ultimate-wear.studio",
   description:
     "Bilingual Egyptian luxury streetwear brand. 520GSM heavyweight hoodies sculpted in deep black, crisp white, and gold.",
-  metadataBase: new URL("https://ultimate-wear.com"),
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: SITE_URL,
+  },
+  openGraph: {
+    title: "ULTIMATE — Luxury Heavyweight Hoodies | www.ultimate-wear.studio",
+    description:
+      "Bilingual Egyptian luxury streetwear brand. 520GSM heavyweight hoodies sculpted in deep black, crisp white, and gold.",
+    url: SITE_URL,
+    siteName: "ULTIMATE",
+    type: "website",
+  },
 };
 
 export default async function RootLayout({

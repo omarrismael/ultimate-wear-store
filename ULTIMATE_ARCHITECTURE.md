@@ -1,4 +1,4 @@
-# ULTIMATE — Architecture & Technical Guide (`ultimate-wear.com`)
+# ULTIMATE — Architecture & Technical Guide (`www.ultimate-wear.studio`)
 
 > Complete technical overview, architecture & database Mermaid diagrams, security layers, and operational tips.
 

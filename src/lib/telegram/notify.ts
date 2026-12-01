@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Order, OrderItem } from "@/types";
-import { INSTAPAY_NUMBER, VODAFONE_CASH_NUMBER } from "@/lib/constants";
+import {
+  ADMIN_PORTAL_PATH,
+  INSTAPAY_NUMBER,
+  SITE_URL,
+  VODAFONE_CASH_NUMBER,
+} from "@/lib/constants";
 import { createOptionalServiceClient } from "@/lib/supabase/service";
 
 function escapeHtml(text: string): string {
@@ -107,6 +112,9 @@ export async function sendOrderTelegramNotification(
     }
   }
 
+  const adminPortalUrl = `${SITE_URL}${ADMIN_PORTAL_PATH}`;
+  const customerOrdersUrl = `${SITE_URL}/orders`;
+
   const messageHtml = [
     `<b>🖤 ULTIMATE — NEW ORDER RECEIVED</b>`,
     ``,
@@ -143,6 +151,8 @@ export async function sendOrderTelegramNotification(
     `<b>Remaining Cash on Delivery:</b> <b>${remainingCodText}</b>`,
     order.notes ? `<b>Notes:</b> ${escapeHtml(order.notes)}` : null,
     `<b>Receipt:</b> ${receiptLink}`,
+    `<b>Studio Vault:</b> <a href="${escapeHtml(adminPortalUrl)}">${escapeHtml(adminPortalUrl)}</a>`,
+    `<b>Customer Orders:</b> <a href="${escapeHtml(customerOrdersUrl)}">${escapeHtml(customerOrdersUrl)}</a>`,
   ]
     .filter((line): line is string => line !== null)
     .join("\n");
